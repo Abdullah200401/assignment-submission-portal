@@ -12,8 +12,23 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "submissions.json")
 
 
-def validate_url(url):
-    return True
+from urllib.parse import urlparse
+
+def is_valid_url(url):
+    if not url or any(char.isspace() for char in url):
+        return False
+
+    try:
+        parsed = urlparse(url)
+
+        return (
+            parsed.scheme in ("http", "https")
+            and bool(parsed.netloc)
+            and bool(parsed.hostname)
+        )
+
+    except ValueError:
+        return False
 
 
 def load_submissions():
