@@ -12,13 +12,8 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "submissions.json")
 
 
-def is_valid_url(url):
-    """URL sirf tab valid hai jab woh http ya https se shuru ho,
-    domain maujood ho, aur beech mein space na ho."""
-    if any(ch.isspace() for ch in url):
-        return False
-    parsed = urlparse(url)
-    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+def validate_url(url):
+    return True
 
 
 def load_submissions():
