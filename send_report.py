@@ -22,7 +22,10 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DEFAULT_RECEIVER_URL = os.environ.get("RECEIVER_URL", "http://127.0.0.1:5001/report")
+DEFAULT_RECEIVER_URL = os.environ.get(
+    "RECEIVER_URL",
+    "http://host.docker.internal:5001/report"
+)
 
 
 def parse_junit_xml(xml_path):
@@ -90,19 +93,24 @@ def build_full_report(xml_file):
     test_data = parse_junit_xml(xml_file)
 
     report = {
-        "repository_name": os.environ.get("GITHUB_REPOSITORY", "assignment-submission-portal"),
-        "branch": os.environ.get("GITHUB_REF_NAME", "demo/phase5"),
-        "commit_sha": os.environ.get("GITHUB_SHA", "local-test-run")[:10],
-        "pipeline_run_id": os.environ.get("GITHUB_RUN_ID", "local-manual-run"),
-        "pipeline_run_number": os.environ.get("GITHUB_RUN_NUMBER", "1"),
-        "execution_timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "repository_name": os.environ.get(
+            "GIT_URL", "assignment-submission-portal"
+        ),
+        "branch": os.environ.get("GIT_BRANCH", "main"),
+        "commit_sha": os.environ.get("GIT_COMMIT", "local"),
+        "pipeline_run_id": os.environ.get("BUILD_ID", "local"),
+        "pipeline_run_number": os.environ.get("BUILD_NUMBER", "1"),
+        "job_name": os.environ.get("JOB_NAME", "local"),
+        "agent_name": os.environ.get("NODE_NAME", "local"),
+        "execution_timestamp": datetime.now().isoformat(),
         "overall_status": test_data["overall_status"],
         "total": test_data["total"],
         "passed": test_data["passed"],
         "failed": test_data["failed"],
-        "skipped": test_data["skipped"],
+        "skipped": test_data.get("skipped", 0),
         "tests": test_data["tests"]
     }
+
     return report
 
 
@@ -120,35 +128,48 @@ def send_report(report, url=None):
 
 
 def main():
+
     xml_path = os.path.join(BASE_DIR, "test-results.xml")
-
-    # Agar XML pehle se generated nahi hai, toh pytest chalayein
-    if not os.path.exists(xml_path):
-        print("Running pytest to generate test-results.xml...")
-        subprocess.run([
-            sys.executable, "-m", "pytest", "-v", f"--junitxml={xml_path}"
-        ], cwd=BASE_DIR)
-
-    report = build_full_report(xml_path)
-
-    # Local preview ke liye bhi testreport.json file likh dein
     local_output = os.path.join(BASE_DIR, "testreport.json")
-    with open(local_output, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=4)
 
-    # Receiver URL decide karein (CLI argument ya env var)
-    target_url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_RECEIVER_URL
-    print(f"Sending report to: {target_url}")
-    print(f"Overall status: {report['overall_status']} ({report['passed']}/{report['total']} passed)")
+    mode = sys.argv[1] if len(sys.argv) > 1 else "generate"
 
-    try:
-        status = send_report(report, target_url)
-        print(f"Report successfully delivered to receiver! (HTTP {status})")
-    except Exception as error:
-        print(f"WARNING: Could not connect to {target_url}: {error}")
-        print("Agar local receiver chal raha hai toh ensure karein URL sahi hai.")
+    if mode == "generate":
 
-    return 0 if report["overall_status"] == "PASS" else 1
+        report = build_full_report(xml_path)
+
+        exit_file = os.path.join(BASE_DIR, "pytest-exit-code.txt")
+
+        if os.path.exists(exit_file):
+            with open(exit_file) as f:
+                exit_code = int(f.read().strip())
+
+            report["pytest_exit_code"] = exit_code
+
+            if exit_code != 0:
+                report["overall_status"] = "FAIL"
+
+        with open(local_output, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=4)
+
+        print(json.dumps(report, indent=4))
+        print("JSON report generated successfully.")
+
+    elif mode == "send":
+
+        with open(local_output, encoding="utf-8") as f:
+            report = json.load(f)
+
+        status = send_report(report)
+
+        print("Report delivered successfully.")
+        print("HTTP Status:", status)
+
+    else:
+        print("Invalid mode")
+        return 1
+
+    return 0
 
 
 if __name__ == "__main__":
