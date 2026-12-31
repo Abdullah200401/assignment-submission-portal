@@ -48,6 +48,16 @@ pipeline {
             }
         }
 
+        stage('Health Check') {
+            steps {
+                bat 'docker compose up -d --no-build --pull never --wait --wait-timeout 60 portal'
+
+                bat 'curl.exe --fail --show-error --silent --max-time 10 -o NUL http://localhost:5000/'
+
+                bat 'docker compose ps'
+            }
+        }
+
         stage('Test with Docker') {
             steps {
                 bat 'docker run --rm -v "%WORKSPACE%\\test-results:/reports" assignment-portal:%IMAGE_TAG% python -m pytest -v -o addopts= --junitxml=/reports/docker.xml'
