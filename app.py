@@ -20,7 +20,8 @@ DATA_FILE = os.path.join(DATA_DIR, "submissions.json")
 from urllib.parse import urlparse
 
 def is_valid_url(url):
-    return False  # Intentional defect
+    if not url or any(char.isspace() for char in url):
+        return False
 
     try:
         parsed = urlparse(url)
