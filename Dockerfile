@@ -6,7 +6,9 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY app.py pytest.ini ./
+COPY templates/ ./templates/
+COPY tests/ ./tests/
 
 ENV DATA_DIR=/app/data
 ENV PORT=5000

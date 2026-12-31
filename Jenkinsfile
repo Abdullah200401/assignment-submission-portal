@@ -20,12 +20,19 @@ pipeline {
 
     stages {
 
-        stage('Checkout') {
-            steps {
-                deleteDir()
-                checkout scm
-            }
+     stage('Checkout') {
+    steps {
+        deleteDir()
+        checkout scm
+
+        script {
+            env.COMMIT_SHA = bat(
+                returnStdout: true,
+                script: '@git rev-parse HEAD'
+            ).trim()
         }
+    }
+}
 
         stage('Docker Check') {
             steps {
@@ -62,9 +69,29 @@ pipeline {
     }
 
     post {
-        always {
-            junit testResults: 'test-results/*.xml',
-                  allowEmptyResults: true
+    always {
+        junit testResults: 'test-results/*.xml',
+              allowEmptyResults: true
+    }
+
+    success {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-creds',
+            usernameVariable: 'DOCKERHUB_USER',
+            passwordVariable: 'DOCKERHUB_TOKEN'
+        )]) {
+            script {
+                try {
+                    bat '@powershell -NoProfile -Command "$env:DOCKERHUB_TOKEN | docker login --username $env:DOCKERHUB_USER --password-stdin; exit $LASTEXITCODE"'
+
+                    bat 'docker tag assignment-portal:%IMAGE_TAG% %DOCKERHUB_USER%/assignment-portal:%COMMIT_SHA%'
+
+                    bat 'docker push %DOCKERHUB_USER%/assignment-portal:%COMMIT_SHA%'
+                                } finally {
+                    bat returnStatus: true, script: '@docker logout'
+                }
+            }
         }
     }
+}
 }
