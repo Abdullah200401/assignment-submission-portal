@@ -9,7 +9,12 @@ app = Flask(__name__)
 app.secret_key = "lab-mid-secret-key-change-me"
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DATA_FILE = os.path.join(BASE_DIR, "submissions.json")
+
+DATA_DIR = os.environ.get(
+    "DATA_DIR", os.path.join(BASE_DIR, "data")
+)
+
+DATA_FILE = os.path.join(DATA_DIR, "submissions.json")
 
 
 from urllib.parse import urlparse
@@ -43,9 +48,11 @@ def load_submissions():
 
 
 def save_submission(entry):
-    """Ek nayi submission purani list mein jorr kar file mein likh deta hai."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+
     submissions = load_submissions()
     submissions.append(entry)
+
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(submissions, f, indent=4, ensure_ascii=False)
 
@@ -98,4 +105,7 @@ def home():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000))
+    )

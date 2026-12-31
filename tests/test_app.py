@@ -13,6 +13,7 @@ VALID_DATA = {
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """Har test ko ek alag, asthayi submissions file milti hai."""
+    monkeypatch.setattr(app_module, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(app_module, "DATA_FILE", str(tmp_path / "submissions.json"))
     app_module.app.config["TESTING"] = True
     with app_module.app.test_client() as test_client:
