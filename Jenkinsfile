@@ -74,7 +74,7 @@ pipeline {
               allowEmptyResults: true
     }
 
-    success {
+        success {
         withCredentials([usernamePassword(
             credentialsId: 'dockerhub-creds',
             usernameVariable: 'DOCKERHUB_USER',
@@ -87,9 +87,10 @@ pipeline {
                     bat 'docker tag assignment-portal:%IMAGE_TAG% %DOCKERHUB_USER%/assignment-portal:%COMMIT_SHA%'
 
                     retry(3) {
-                    bat 'docker push %DOCKERHUB_USER%/assignment-portal:%COMMIT_SHA%'
-    }'
-                                } finally {
+                        bat 'docker push %DOCKERHUB_USER%/assignment-portal:%COMMIT_SHA%'
+                    }
+
+                } finally {
                     bat returnStatus: true, script: '@docker logout'
                 }
             }
